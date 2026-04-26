@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0">
+<title>IR Cloud — Smart Remote Control</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* ── RESET + VARS ─────────────────────────────────────────── */
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#08080c;--s1:#0f0f14;--s2:#16161e;--s3:#1e1e28;
+  --border:#252530;--border2:#30303c;
+  --text:#c4c4d0;--dim:#55556a;--muted:#3a3a4a;
+  --cyan:#00d4ff;--cyan2:rgba(0,212,255,.12);
+  --green:#1aff8c;--green2:rgba(26,255,140,.12);
+  --orange:#ff7f2a;--orange2:rgba(255,127,42,.12);
+  --red:#ff4466;--red2:rgba(255,68,102,.1);
+  --font:'Rajdhani',sans-serif;--mono:'JetBrains Mono',monospace;
+  --r:12px
+}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-weight:500;min-height:100dvh;overflow-x:hidden}
+button,input,select{font-family:inherit;font-weight:inherit}
+button{cursor:pointer;border:none;background:none;color:inherit}
+input,select{outline:none}
+
+/* ── UTILS ────────────────────────────────────────────────── */
+.hidden{display:none!important}
+.mono{font-family:var(--mono)}
+.pill{display:inline-flex;align-items:center;padding:2px 10px;border-radius:100px;font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase}
+.pill-ac{background:rgba(0,212,255,.1);color:var(--cyan);border:1px solid rgba(0,212,255,.2)}
+.pill-tv{background:rgba(168,85,247,.1);color:#c084fc;border:1px solid rgba(168,85,247,.2)}
+.pill-fan{background:rgba(34,211,238,.1);color:#67e8f9;border:1px solid rgba(34,211,238,.2)}
+.pill-other{background:rgba(255,127,42,.1);color:var(--orange);border:1px solid rgba(255,127,42,.2)}
+
+/* ════════════════════════════════════════════════════════════
+   LOGIN PAGE
+════════════════════════════════════════════════════════════ */
+#loginPage{
+  display:flex;align-items:center;justify-content:center;
+  min-height:100dvh;padding:20px;
+  background:radial-gradient(ellipse 80% 50% at 50% -10%,rgba(0,212,255,.08),transparent),
+              radial-gradient(ellipse 60% 40% at 80% 110%,rgba(255,127,42,.05),transparent),var(--bg)
+}
+.login-card{
+  width:100%;max-width:400px;
+  background:var(--s1);border:1px solid var(--border);border-radius:24px;
+  padding:48px 40px 40px;text-align:center;
+  box-shadow:0 0 0 1px rgba(255,255,255,.03),0 40px 80px rgba(0,0,0,.6)
+}
+.login-logo{
+  width:64px;height:64px;margin:0 auto 20px;
+  background:linear-gradient(135deg,var(--cyan),rgba(0,212,255,.3));
+  border-radius:18px;display:flex;align-items:center;justify-content:center;
+  font-size:28px;box-shadow:0 8px 32px rgba(0,212,255,.25)
+}
+.login-card h1{font-size:32px;font-weight:700;letter-spacing:2px;color:#fff;margin-bottom:8px}
+.login-card p{font-size:15px;color:var(--dim);margin-bottom:36px;line-height:1.5}
+.google-btn{
+  display:flex;align-items:center;justify-content:center;gap:12px;
+  width:100%;padding:14px 20px;border-radius:12px;
+  background:#fff;color:#1a1a2e;font-size:15px;font-weight:700;letter-spacing:.3px;
+  text-decoration:none;transition:.2s;border:none
+}
+.google-btn:hover{background:#f0f0f0;transform:translateY(-1px);box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.google-btn:active{transform:translateY(0)}
+.google-btn svg{flex-shrink:0}
+.login-footer{margin-top:24px;font-size:12px;color:var(--muted)}
+
+/* ════════════════════════════════════════════════════════════
+   DASHBOARD LAYOUT
+════════════════════════════════════════════════════════════ */
+#dashboard{display:grid;grid-template-columns:260px 1fr;min-height:100dvh}
+@media(max-width:768px){
+  #dashboard{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+}
+
+/* ── SIDEBAR ─────────────────────────────────────────────── */
+.sidebar{
+  background:var(--s1);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;
+  position:sticky;top:0;height:100dvh;overflow-y:auto
+}
+@media(max-width:768px){
+  .sidebar{height:auto;border-right:none;border-bottom:1px solid var(--border);position:static}
+}
+.sidebar-head{
+  padding:20px 16px 16px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between
+}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-icon{
+  width:34px;height:34px;background:linear-gradient(135deg,var(--cyan),rgba(0,212,255,.4));
+  border-radius:9px;display:flex;align-items:center;justify-content:center;
+  font-size:16px;flex-shrink:0
+}
+.logo-text{font-size:18px;font-weight:700;letter-spacing:3px;color:#fff}
+.user-mini{display:flex;align-items:center;gap:8px;cursor:pointer;padding:6px 8px;border-radius:8px;transition:.15s}
+.user-mini:hover{background:var(--s2)}
+.user-avatar{width:30px;height:30px;border-radius:50%;object-fit:cover;border:1px solid var(--border2)}
+.user-name{font-size:12px;color:var(--dim);max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.sidebar-section{padding:12px 10px 4px;font-size:10px;font-weight:700;letter-spacing:2.5px;color:var(--muted);text-transform:uppercase}
+
+.remote-item{
+  display:flex;align-items:center;gap:10px;padding:10px 12px;margin:2px 6px;
+  border-radius:9px;cursor:pointer;transition:.15s;position:relative;
+  border:1px solid transparent
+}
+.remote-item:hover{background:var(--s2)}
+.remote-item.active{background:var(--cyan2);border-color:rgba(0,212,255,.2)}
+.remote-item.active .ri-name{color:#fff}
+.ri-icon{font-size:18px;flex-shrink:0}
+.ri-info{flex:1;min-width:0}
+.ri-name{font-size:14px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ri-type{font-size:10px;color:var(--dim)}
+.ri-dot{width:7px;height:7px;border-radius:50%;background:var(--muted);flex-shrink:0;transition:.3s}
+.ri-dot.on{background:var(--green);box-shadow:0 0 6px var(--green)}
+
+.add-remote-btn{
+  display:flex;align-items:center;gap:8px;padding:10px 12px;margin:4px 6px 4px;
+  border:1px dashed var(--border2);border-radius:9px;
+  font-size:13px;font-weight:600;color:var(--dim);transition:.15s;width:calc(100% - 12px)
+}
+.add-remote-btn:hover{border-color:var(--cyan);color:var(--cyan);background:var(--cyan2)}
+
+.sidebar-footer{margin-top:auto;padding:12px 10px;border-top:1px solid var(--border)}
+.logout-btn{
+  display:flex;align-items:center;gap:8px;padding:9px 12px;width:100%;
+  border-radius:8px;font-size:13px;color:var(--dim);transition:.15s
+}
+.logout-btn:hover{background:var(--red2);color:var(--red)}
+
+/* ── MAIN PANEL ──────────────────────────────────────────── */
+.main{display:flex;flex-direction:column;min-height:100dvh;overflow-y:auto}
+@media(max-width:768px){.main{min-height:auto;flex:1}}
+
+/* Welcome screen */
+.welcome{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  flex:1;padding:40px 20px;text-align:center;gap:16px;
+  background:radial-gradient(ellipse 60% 40% at 50% 40%,rgba(0,212,255,.04),transparent)
+}
+.welcome-icon{font-size:56px;opacity:.4;margin-bottom:8px}
+.welcome h2{font-size:26px;font-weight:700;letter-spacing:1px;color:#fff}
+.welcome p{font-size:15px;color:var(--dim);max-width:300px;line-height:1.6}
+.btn-primary{
+  padding:13px 28px;border-radius:10px;font-size:15px;font-weight:700;
+  background:linear-gradient(135deg,var(--cyan),#0099cc);color:#000;
+  letter-spacing:.5px;transition:.2s;border:none
+}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,212,255,.3)}
+.btn-primary:active{transform:translateY(0)}
+
+/* Remote panel */
+.rp-header{
+  padding:20px 24px 16px;border-bottom:1px solid var(--border);
+  display:flex;flex-wrap:wrap;align-items:center;gap:12px
+}
+.rp-title{font-size:22px;font-weight:700;letter-spacing:1px;color:#fff;flex:1;min-width:0}
+.rp-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.online-badge{display:flex;align-items:center;gap:5px;font-size:12px;padding:4px 10px;border-radius:100px}
+.online-badge.on{background:var(--green2);color:var(--green);border:1px solid rgba(26,255,140,.2)}
+.online-badge.off{background:var(--muted);color:var(--dim);border:1px solid var(--border2)}
+.online-badge .dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+.on .dot{animation:blink 1.5s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+.rp-api{
+  padding:12px 24px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:10px;background:var(--s1)
+}
+.api-label{font-size:10px;font-weight:700;letter-spacing:2px;color:var(--muted);text-transform:uppercase;white-space:nowrap}
+.api-val{
+  flex:1;font-family:var(--mono);font-size:12px;color:var(--cyan);
+  background:var(--bg);border:1px solid var(--border);border-radius:7px;
+  padding:6px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:.5px
+}
+.icon-btn{
+  padding:7px 9px;border-radius:7px;font-size:13px;
+  background:var(--s3);border:1px solid var(--border);color:var(--dim);
+  transition:.15s;flex-shrink:0
+}
+.icon-btn:hover{background:var(--cyan2);border-color:var(--cyan);color:var(--cyan)}
+.icon-btn.danger:hover{background:var(--red2);border-color:var(--red);color:var(--red)}
+
+/* Mode section */
+.mode-section{padding:16px 24px;border-bottom:1px solid var(--border)}
+.read-btn{
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  width:100%;padding:15px 20px;border-radius:12px;font-size:15px;font-weight:700;
+  letter-spacing:1px;text-transform:uppercase;transition:.3s;
+  border:1.5px solid var(--border2);background:var(--s2);color:var(--dim)
+}
+.read-btn.active{
+  border-color:var(--orange);background:var(--orange2);color:var(--orange);
+  box-shadow:0 0 32px rgba(255,127,42,.2);animation:rmGlow 1.8s infinite
+}
+@keyframes rmGlow{0%,100%{box-shadow:0 0 16px rgba(255,127,42,.1)}50%{box-shadow:0 0 40px rgba(255,127,42,.35)}}
+.mode-status{
+  margin-top:8px;padding:8px 12px;border-radius:8px;font-size:12px;
+  font-family:var(--mono);color:var(--dim);background:var(--bg);border:1px solid var(--border);
+  min-height:32px;text-align:center;transition:.3s;letter-spacing:.3px
+}
+.mode-status.ok{color:var(--green)}.mode-status.err{color:var(--red)}.mode-status.info{color:var(--cyan)}
+.mode-status.warn{color:var(--orange)}
+
+/* Add button section */
+.add-btn-section{padding:14px 24px;border-bottom:1px solid var(--border);display:flex;gap:8px;flex-wrap:wrap}
+.input-field{
+  flex:1;min-width:140px;padding:9px 13px;border-radius:9px;
+  background:var(--s2);border:1.5px solid var(--border);color:var(--text);
+  font-size:14px;font-weight:600;transition:.2s
+}
+.input-field:focus{border-color:var(--cyan);background:var(--s3)}
+.input-field::placeholder{color:var(--muted)}
+.btn-add{
+  padding:9px 16px;border-radius:9px;font-size:13px;font-weight:700;
+  background:var(--cyan2);border:1.5px solid rgba(0,212,255,.25);color:var(--cyan);
+  transition:.15s;white-space:nowrap
+}
+.btn-add:hover{background:rgba(0,212,255,.2);border-color:var(--cyan)}
+.presets-row{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+.preset-chip{
+  padding:4px 10px;border-radius:6px;font-size:11px;font-weight:700;letter-spacing:.3px;
+  background:var(--s3);border:1px solid var(--border2);color:var(--dim);
+  transition:.15s;text-transform:uppercase
+}
+.preset-chip:hover{background:var(--cyan2);border-color:rgba(0,212,255,.3);color:var(--cyan)}
+
+/* Button Grid */
+.btn-grid{padding:16px 20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px}
+
+.ir-btn{
+  padding:10px 6px;border-radius:10px;font-size:12px;font-weight:700;
+  letter-spacing:.5px;text-transform:uppercase;transition:.2s;
+  border:1.5px solid var(--border2);background:var(--s2);color:var(--muted);
+  position:relative;min-height:52px;line-height:1.4;text-align:center;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px
+}
+.ir-btn .btn-del{
+  position:absolute;top:3px;right:4px;font-size:9px;color:var(--muted);
+  opacity:0;transition:.15s;padding:2px 3px;border-radius:3px
+}
+.ir-btn:hover .btn-del{opacity:1}
+.ir-btn .btn-del:hover{color:var(--red)}
+.ir-btn.captured{border-color:#1a5e3a;background:rgba(26,255,140,.06);color:var(--green)}
+.ir-btn.captured .ir-dot{background:var(--green);box-shadow:0 0 5px var(--green)}
+.ir-btn.selecting{
+  border-color:var(--orange);background:var(--orange2);color:var(--orange);
+  animation:btnPulse .65s infinite
+}
+@keyframes btnPulse{0%,100%{box-shadow:0 0 4px rgba(255,127,42,.2)}50%{box-shadow:0 0 16px rgba(255,127,42,.7)}}
+.ir-btn.just-sent{border-color:var(--cyan);background:var(--cyan2)}
+.ir-dot{
+  width:5px;height:5px;border-radius:50%;background:var(--border2);
+  transition:.3s;flex-shrink:0
+}
+.ir-btn.captured .ir-dot{background:var(--green);box-shadow:0 0 5px var(--green)}
+.ir-btn.selecting .ir-dot{background:var(--orange);animation:btnPulse .65s infinite}
+
+/* ════════════════════════════════════════════════════════════
+   MODALS
+════════════════════════════════════════════════════════════ */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(4px);
+  display:flex;align-items:center;justify-content:center;padding:20px;z-index:100
+}
+.modal{
+  background:var(--s1);border:1px solid var(--border2);border-radius:20px;
+  padding:28px;width:100%;max-width:400px;
+  box-shadow:0 24px 60px rgba(0,0,0,.7)
+}
+.modal h3{font-size:20px;font-weight:700;letter-spacing:1px;color:#fff;margin-bottom:20px}
+.form-group{margin-bottom:14px}
+.form-group label{display:block;font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim);margin-bottom:6px}
+.form-group .input-field{width:100%}
+.form-group select.input-field{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7' fill='none'%3E%3Cpath stroke='%23555570' stroke-width='1.5' d='m1 1 5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+.modal-footer{display:flex;gap:8px;margin-top:20px}
+.btn-cancel{flex:1;padding:11px;border-radius:9px;font-size:14px;font-weight:700;background:var(--s3);border:1px solid var(--border2);color:var(--dim);transition:.15s}
+.btn-cancel:hover{background:var(--muted)}
+.btn-confirm{flex:2;padding:11px;border-radius:9px;font-size:14px;font-weight:700;background:linear-gradient(135deg,var(--cyan),#0099cc);color:#000;transition:.2s;border:none}
+.btn-confirm:hover{opacity:.9}
+
+/* API KEY REVEAL modal */
+.api-reveal{text-align:center}
+.api-reveal .key-box{
+  margin:16px 0;padding:14px 16px;border-radius:10px;
+  background:var(--bg);border:1.5px solid rgba(0,212,255,.3);
+  font-family:var(--mono);font-size:14px;color:var(--cyan);letter-spacing:1px;
+  word-break:break-all
+}
+.api-reveal p{font-size:13px;color:var(--dim);line-height:1.6}
+
+/* Toast */
+.toast{
+  position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(80px);
+  background:var(--s3);border:1px solid var(--border2);padding:10px 18px;
+  border-radius:10px;font-size:13px;font-weight:600;color:var(--text);
+  box-shadow:0 8px 32px rgba(0,0,0,.5);transition:.3s;z-index:200;white-space:nowrap
+}
+.toast.show{transform:translateX(-50%) translateY(0)}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:4px}
+</style>
+</head>
+<body>
+
+<!-- ════════ LOGIN PAGE ════════ -->
+<div id="loginPage" class="hidden">
+  <div class="login-card">
+    <div class="login-logo">📡</div>
+    <h1>IR CLOUD</h1>
+    <p>Control your home appliances from anywhere via internet. Capture once, control forever.</p>
+    <a href="/auth/google" class="google-btn">
+      <svg width="20" height="20" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/><path fill="none" d="M0 0h48v48H0z"/></svg>
+      Sign in with Google
+    </a>
+    <div class="login-footer">Your IR data is private and secure</div>
+  </div>
+</div>
+
+<!-- ════════ DASHBOARD ════════ -->
+<div id="dashboard" class="hidden">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-head">
+      <div class="logo"><div class="logo-icon">📡</div><div class="logo-text">IR CLOUD</div></div>
+      <div class="user-mini" onclick="showProfile()">
+        <img class="user-avatar" id="uAvatar" src="" alt="">
+        <div class="user-name" id="uName">—</div>
+      </div>
+    </div>
+
+    <div class="sidebar-section">Remotes</div>
+    <div id="remoteList" style="flex:1;overflow-y:auto;padding:0 0 4px"></div>
+    <div style="padding:0 6px 8px">
+      <button class="add-remote-btn" onclick="openAddRemote()">
+        <span style="font-size:18px">＋</span> Add IR Remote
+      </button>
+    </div>
+
+    <div class="sidebar-footer">
+      <a href="/auth/logout" class="logout-btn">
+        <span>⬡</span> Sign out
+      </a>
+    </div>
+  </aside>
+
+  <!-- MAIN PANEL -->
+  <main class="main">
+    <!-- Welcome (no remote selected) -->
+    <div class="welcome" id="welcomePanel">
+      <div class="welcome-icon">🎛️</div>
+      <h2>No Remote Selected</h2>
+      <p>Add a new IR remote or select one from the sidebar to get started.</p>
+      <button class="btn-primary" onclick="openAddRemote()">＋ Add IR Remote</button>
+    </div>
+
+    <!-- Remote Detail -->
+    <div id="remotePanel" class="hidden" style="flex:1;display:flex;flex-direction:column">
+      <!-- Header -->
+      <div class="rp-header">
+        <div class="rp-title" id="rpName">Remote Name</div>
+        <div class="rp-meta">
+          <span class="pill" id="rpTypePill"></span>
+          <span class="online-badge off" id="rpOnline">
+            <span class="dot"></span><span id="rpOnlineTxt">Offline</span>
+          </span>
+          <button class="icon-btn danger" title="Delete remote" onclick="deleteRemote()">🗑</button>
+        </div>
+      </div>
+
+      <!-- API Key row -->
+      <div class="rp-api">
+        <span class="api-label">API Key</span>
+        <div class="api-val mono" id="rpApiKey">••••••••••••••••••••</div>
+        <button class="icon-btn" title="Reveal" onclick="toggleApiKey()" id="apiRevealBtn">👁</button>
+        <button class="icon-btn" title="Copy" onclick="copyApiKey()">⧉</button>
+      </div>
+
+      <!-- READ MODE toggle -->
+      <div class="mode-section">
+        <button class="read-btn" id="readModeBtn" onclick="toggleReadMode()">
+          <span id="rmIcon">📡</span>
+          <span id="rmTxt">READ MODE: OFF — Tap to enable</span>
+        </button>
+        <div class="mode-status" id="modeStatus">Ready — select a remote to begin</div>
+      </div>
+
+      <!-- Add Button -->
+      <div class="add-btn-section">
+        <div style="width:100%">
+          <div style="display:flex;gap:8px;margin-bottom:6px">
+            <input class="input-field" id="btnNameInput" placeholder="Button name (e.g. ON, TEMP_25)" maxlength="30"
+              onkeydown="if(event.key==='Enter')addButton()">
+            <button class="btn-add" onclick="addButton()">＋ Add</button>
+          </div>
+          <div class="presets-row" id="presetsRow"></div>
+        </div>
+      </div>
+
+      <!-- Button Grid -->
+      <div class="btn-grid" id="btnGrid"></div>
+
+      <div style="flex:1"></div>
+    </div>
+  </main>
+</div>
+
+<!-- ════════ MODAL: ADD REMOTE ════════ -->
+<div class="modal-overlay hidden" id="addRemoteModal">
+  <div class="modal">
+    <h3>➕ Add IR Remote</h3>
+    <div class="form-group">
+      <label>Remote Name</label>
+      <input class="input-field" id="newRemoteName" placeholder="e.g. Bedroom AC, Living Room TV"
+        onkeydown="if(event.key==='Enter')submitAddRemote()">
+    </div>
+    <div class="form-group">
+      <label>Device Type</label>
+      <select class="input-field" id="newRemoteType">
+        <option value="AC">🌡 Air Conditioner</option>
+        <option value="TV">📺 Television</option>
+        <option value="FAN">🌀 Fan</option>
+        <option value="OTHER">📦 Other</option>
+      </select>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeModal('addRemoteModal')">Cancel</button>
+      <button class="btn-confirm" onclick="submitAddRemote()">Create Remote</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════ MODAL: API KEY REVEAL ════════ -->
+<div class="modal-overlay hidden" id="apiKeyModal">
+  <div class="modal api-reveal">
+    <h3>🔑 API Key</h3>
+    <p>Use this key in your NodeMCU sketch to connect to this remote.</p>
+    <div class="key-box mono" id="apiKeyFull">—</div>
+    <p style="font-size:12px;color:var(--muted);margin-top:8px">
+      Flash this key into your NodeMCU once. Keep it private.
+    </p>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeModal('apiKeyModal')">Close</button>
+      <button class="btn-confirm" onclick="copyApiKeyFull()">⧉ Copy Key</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════════
+let user = null, wsToken = null;
+let remotes = [], selectedRemote = null;
+let buttons = [], ws = null;
+let readMode = false, selectingBtn = null;
+let apiKeyHidden = true;
+
+const AC_PRESETS = ['ON','OFF','VSWING_ON','VSWING_OFF','LAMP_ON','LAMP_OFF',
+  'SLEEP_ON','SLEEP_OFF','SAVER_ON','SAVER_OFF','TURBO_ON','TURBO_OFF',
+  'MODE_COOL','MODE_DRY','MODE_FAN','MODE_WET',
+  ...Array.from({length:15},(_,i)=>`TEMP_${i+16}`)];
+
+// ═══════════════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════════════
+async function init() {
+  try {
+    const r = await fetch('/auth/me');
+    const d = await r.json();
+    if (!d.user) { show('loginPage'); return; }
+    user    = d.user;
+    wsToken = d.wsToken;
+    document.getElementById('uAvatar').src  = user.avatar || '';
+    document.getElementById('uName').textContent = user.name?.split(' ')[0] || 'User';
+    show('dashboard');
+    await loadRemotes();
+  } catch(e) { show('loginPage'); }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  REMOTES
+// ═══════════════════════════════════════════════════════════════
+async function loadRemotes() {
+  const r = await fetch('/api/remotes');
+  remotes = await r.json();
+  renderRemoteList();
+  if (selectedRemote) {
+    const still = remotes.find(r=>r.id===selectedRemote.id);
+    if (still) { selectedRemote = still; renderRemoteHeader(); }
+  }
+}
+
+function renderRemoteList() {
+  const el = document.getElementById('remoteList');
+  el.innerHTML = '';
+  if (!remotes.length) {
+    el.innerHTML = '<div style="padding:12px 16px;font-size:12px;color:var(--muted)">No remotes yet</div>';
+    return;
+  }
+  remotes.forEach(r => {
+    const div = document.createElement('div');
+    div.className = 'remote-item' + (selectedRemote?.id === r.id ? ' active' : '');
+    div.onclick = () => selectRemote(r);
+    const icons = {AC:'🌡',TV:'📺',FAN:'🌀',OTHER:'📦'};
+    div.innerHTML = `
+      <span class="ri-icon">${icons[r.device_type]||'📦'}</span>
+      <div class="ri-info">
+        <div class="ri-name">${esc(r.name)}</div>
+        <div class="ri-type">${r.device_type}</div>
+      </div>
+      <div class="ri-dot ${r.online?'on':''}"></div>`;
+    el.appendChild(div);
+  });
+}
+
+async function selectRemote(r) {
+  if (ws) { ws.close(); ws = null; }
+  selectedRemote = r; readMode = false; selectingBtn = null; apiKeyHidden = true;
+  renderRemoteList();
+  document.getElementById('welcomePanel').classList.add('hidden');
+  document.getElementById('remotePanel').classList.remove('hidden');
+  renderRemoteHeader();
+  await loadButtons();
+  connectWS();
+  renderPresets();
+}
+
+function renderRemoteHeader() {
+  const r = selectedRemote;
+  document.getElementById('rpName').textContent = r.name;
+  const typeMap = {AC:'pill-ac',TV:'pill-tv',FAN:'pill-fan',OTHER:'pill-other'};
+  const pill = document.getElementById('rpTypePill');
+  pill.className = 'pill ' + (typeMap[r.device_type]||'pill-other');
+  pill.textContent = r.device_type;
+  document.getElementById('rpApiKey').textContent = '••••••••••••••••••••';
+  apiKeyHidden = true;
+  updateOnlineBadge(r.online||false);
+  updateReadModeUI();
+}
+
+function updateOnlineBadge(on) {
+  const el = document.getElementById('rpOnline');
+  el.className = 'online-badge ' + (on?'on':'off');
+  document.getElementById('rpOnlineTxt').textContent = on ? 'Online' : 'Offline';
+  // Update sidebar dot
+  renderRemoteList();
+}
+
+async function deleteRemote() {
+  if (!selectedRemote) return;
+  if (!confirm(`Delete "${selectedRemote.name}"? This cannot be undone.`)) return;
+  await fetch(`/api/remotes/${selectedRemote.id}`, { method: 'DELETE' });
+  if (ws) { ws.close(); ws = null; }
+  selectedRemote = null; buttons = [];
+  document.getElementById('remotePanel').classList.add('hidden');
+  document.getElementById('welcomePanel').classList.remove('hidden');
+  await loadRemotes();
+  toast('Remote deleted');
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  BUTTONS
+// ═══════════════════════════════════════════════════════════════
+async function loadButtons() {
+  if (!selectedRemote) return;
+  const r = await fetch(`/api/remotes/${selectedRemote.id}/buttons`);
+  buttons = await r.json();
+  renderBtnGrid();
+}
+
+function renderBtnGrid() {
+  const grid = document.getElementById('btnGrid');
+  grid.innerHTML = '';
+  if (!buttons.length) {
+    grid.innerHTML = '<div style="grid-column:1/-1;padding:24px;text-align:center;color:var(--muted);font-size:13px">No buttons yet — type a name above and tap ＋ Add</div>';
+    return;
+  }
+  buttons.forEach(b => {
+    const div = document.createElement('div');
+    div.className = 'ir-btn' +
+      (selectingBtn===b.id ? ' selecting' : b.captured ? ' captured' : '');
+    div.id = `btn-${b.id}`;
+    div.onclick = () => handleBtnClick(b.id);
+    div.innerHTML = `
+      <button class="btn-del" onclick="event.stopPropagation();deleteBtn(${b.id})" title="Delete">✕</button>
+      <div class="ir-dot"></div>
+      <div>${esc(b.name)}</div>`;
+    grid.appendChild(div);
+  });
+}
+
+function handleBtnClick(btnId) {
+  if (!selectedRemote) return;
+  if (readMode) {
+    // Select this button for capture
+    selectingBtn = btnId;
+    renderBtnGrid();
+    setSt(`⏳ Press  [${buttons.find(b=>b.id===btnId)?.name||btnId}]  on your physical remote now...`, 'info');
+    if (ws?.readyState === 1) ws.send(JSON.stringify({ action:'selectButton', button_id: btnId }));
+  } else {
+    const b = buttons.find(x=>x.id===btnId);
+    if (!b?.captured) { setSt('⚠ Not captured yet — enable Read Mode first','err'); return; }
+    if (ws?.readyState === 1) {
+      ws.send(JSON.stringify({ action:'send', button_id: btnId }));
+      setSt(`📡 Sending ${b.name}...`, 'info');
+      const el = document.getElementById(`btn-${btnId}`);
+      if (el) { el.classList.add('just-sent'); setTimeout(()=>el.classList.remove('just-sent'),600); }
+    } else {
+      setSt('⚠ Device offline or not connected','err');
+    }
+  }
+}
+
+async function addButton() {
+  const inp = document.getElementById('btnNameInput');
+  const name = inp.value.trim().toUpperCase();
+  if (!name || !selectedRemote) return;
+  const r = await fetch(`/api/remotes/${selectedRemote.id}/buttons`, {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ name, sort_order: buttons.length })
+  });
+  const btn = await r.json();
+  buttons.push(btn);
+  renderBtnGrid();
+  inp.value = '';
+  inp.focus();
+}
+
+async function deleteBtn(btnId) {
+  if (!confirm('Delete this button?')) return;
+  await fetch(`/api/buttons/${btnId}`, { method:'DELETE' });
+  buttons = buttons.filter(b=>b.id!==btnId);
+  if (selectingBtn===btnId) selectingBtn = null;
+  renderBtnGrid();
+}
+
+function renderPresets() {
+  const row = document.getElementById('presetsRow');
+  row.innerHTML = '';
+  const type = selectedRemote?.device_type;
+  const presets = type === 'AC' ? AC_PRESETS : ['ON','OFF','UP','DOWN','LEFT','RIGHT','OK','BACK','HOME','MUTE','VOL+','VOL-','CH+','CH-'];
+  presets.forEach(p => {
+    const b = document.createElement('button');
+    b.className = 'preset-chip';
+    b.textContent = p;
+    b.onclick = () => { document.getElementById('btnNameInput').value = p; };
+    row.appendChild(b);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  READ MODE
+// ═══════════════════════════════════════════════════════════════
+function toggleReadMode() {
+  if (!selectedRemote) return;
+  readMode = !readMode;
+  if (!readMode) { selectingBtn = null; }
+  if (ws?.readyState === 1)
+    ws.send(JSON.stringify({ action:'readMode', value: readMode }));
+  updateReadModeUI();
+  if (readMode) setSt('📡 Read Mode ON — tap a button on screen, then press physical remote','info');
+  else setSt('✓ Read Mode OFF — buttons active for control','ok');
+}
+
+function updateReadModeUI() {
+  const btn = document.getElementById('readModeBtn');
+  document.getElementById('rmIcon').textContent = readMode ? '🔴' : '📡';
+  document.getElementById('rmTxt').textContent   = readMode
+    ? 'READ MODE: ON — tap a button below to assign'
+    : 'READ MODE: OFF — tap to enable';
+  btn.className = 'read-btn' + (readMode ? ' active' : '');
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  WEBSOCKET
+// ═══════════════════════════════════════════════════════════════
+function connectWS() {
+  if (!selectedRemote || !wsToken) return;
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const uri = `${proto}//${location.host}/ws?type=browser&token=${wsToken}&remote_id=${selectedRemote.id}`;
+  ws = new WebSocket(uri);
+
+  ws.onopen = () => setSt(`Connected to server — ${selectedRemote.name}`, 'ok');
+
+  ws.onclose = () => setSt('Disconnected from server','err');
+
+  ws.onerror = () => setSt('WebSocket error','err');
+
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    switch(m.type) {
+      case 'deviceStatus':
+        if (selectedRemote && m.remote_id===selectedRemote.id) {
+          selectedRemote.online = m.online;
+          updateOnlineBadge(m.online);
+          setSt(m.online ? '🟢 NodeMCU device connected' : '⚪ NodeMCU device offline', m.online?'ok':'');
+        }
+        break;
+      case 'captured': {
+        const btn = buttons.find(b=>b.id===m.button_id);
+        if (btn) {
+          btn.captured = 1;
+          selectingBtn = null;
+          readMode = false;
+          renderBtnGrid();
+          updateReadModeUI();
+          setSt(`✅ Captured: ${btn.name}`, 'ok');
+          toast(`✓ ${btn.name} saved!`);
+        }
+        break;
+      }
+      case 'readMode':
+        readMode = m.value;
+        if (!m.value) selectingBtn = null;
+        updateReadModeUI();
+        renderBtnGrid();
+        break;
+      case 'selected':
+        selectingBtn = m.button_id;
+        renderBtnGrid();
+        break;
+      case 'sent': {
+        const btn = buttons.find(b=>b.id===m.button_id);
+        setSt(m.ok ? `📡 Sent: ${btn?.name||m.button_id}` : '⚠ Device offline — could not send', m.ok?'ok':'err');
+        break;
+      }
+      case 'error':
+        setSt('⚠ ' + m.msg, 'err');
+        break;
+    }
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  ADD REMOTE MODAL
+// ═══════════════════════════════════════════════════════════════
+function openAddRemote() {
+  document.getElementById('newRemoteName').value = '';
+  openModal('addRemoteModal');
+  setTimeout(() => document.getElementById('newRemoteName').focus(), 150);
+}
+
+async function submitAddRemote() {
+  const name = document.getElementById('newRemoteName').value.trim();
+  const type = document.getElementById('newRemoteType').value;
+  if (!name) { toast('Enter a remote name'); return; }
+  const r = await fetch('/api/remotes', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ name, device_type: type })
+  });
+  const remote = await r.json();
+  closeModal('addRemoteModal');
+  // Show API key
+  document.getElementById('apiKeyFull').textContent = remote.api_key;
+  openModal('apiKeyModal');
+  remotes.unshift(remote);
+  renderRemoteList();
+  selectRemote(remote);
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  API KEY
+// ═══════════════════════════════════════════════════════════════
+function toggleApiKey() {
+  if (!selectedRemote) return;
+  apiKeyHidden = !apiKeyHidden;
+  document.getElementById('rpApiKey').textContent = apiKeyHidden ? '••••••••••••••••••••' : selectedRemote.api_key;
+  document.getElementById('apiRevealBtn').textContent = apiKeyHidden ? '👁' : '🙈';
+}
+function copyApiKey() {
+  if (!selectedRemote) return;
+  navigator.clipboard.writeText(selectedRemote.api_key).then(() => toast('API Key copied!'));
+}
+function copyApiKeyFull() {
+  const k = document.getElementById('apiKeyFull').textContent;
+  navigator.clipboard.writeText(k).then(() => { toast('API Key copied!'); closeModal('apiKeyModal'); });
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  UTILITIES
+// ═══════════════════════════════════════════════════════════════
+function setSt(msg, cls='') {
+  const el = document.getElementById('modeStatus');
+  el.textContent = msg; el.className = 'mode-status ' + cls;
+}
+function show(id) {
+  ['loginPage','dashboard'].forEach(i => document.getElementById(i).classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+}
+function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+function esc(s) { const d=document.createElement('div');d.textContent=s;return d.innerHTML; }
+
+let toastT = null;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// Close modals on overlay click
+document.querySelectorAll('.modal-overlay').forEach(el =>
+  el.addEventListener('click', e => { if(e.target===el) el.classList.add('hidden'); }));
+
+// ── Start ──────────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
